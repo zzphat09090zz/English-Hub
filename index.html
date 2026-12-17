@@ -2561,7 +2561,28 @@
     function escapeJs(str) {
       return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     }
+// Đặt 1 tên khóa cố định để lưu bài học
+const LESSONS_KEY = 'ms_ngan_lessons_v1';
 
+// Hàm tải bài học khi mở trang hoặc F5
+function loadLessons(defaultLessons) {
+  try {
+    const saved = localStorage.getItem(LESSONS_KEY);
+    if (saved) return JSON.parse(saved);
+  } catch (e) {
+    console.error('Lỗi đọc localStorage:', e);
+  }
+  return defaultLessons;
+}
+
+// Hàm lưu bài học mỗi khi thêm / sửa / xóa / ẩn hiện
+function saveLessons(data) {
+  try {
+    localStorage.setItem(LESSONS_KEY, JSON.stringify(data));
+  } catch (e) {
+    console.error('Lỗi lưu localStorage:', e);
+  }
+}
     // Start Application
     updateStudentStickerTrackerUI();
     initApp();
