@@ -2574,18 +2574,102 @@ function loadLessons(defaultLessons) {
   }
   return defaultLessons;
 }
+// Đặt 1 tên khóa cố định để lưu bài học
+const LESSONS_KEY = 'ms_ngan_lessons_v1';
+
+// Hàm tải bài học khi mở trang hoặc F5
+function loadLessons(defaultLessons) {
+  try {
+    const saved = localStorage.getItem(LESSONS_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {
+    console.error('Lỗi đọc localStorage:', e);
+  }
+  return defaultLessons;
+}
 
 // Hàm lưu bài học mỗi khi thêm / sửa / xóa / ẩn hiện
 function saveLessons(data) {
   try {
-    localStorage.setItem(LESSONS_KEY, JSON.stringify(data));
+    if (Array.isArray(data)) {
+      localStorage.setItem(LESSONS_KEY, JSON.stringify(data));
+    }
   } catch (e) {
     console.error('Lỗi lưu localStorage:', e);
   }
 }
-    // Start Application
-    updateStudentStickerTrackerUI();
-    initApp();
-  </script>
+
+// Tìm mảng bài học đang dùng trong global scope (nếu có)
+function getLessonsArrayRef() {
+  const candidates = ['lessons', 'sessions', 'quizzes', 'courses'];
+  for (const name of candidates) {
+    if (Array.isArray(window[name])) {
+      return { name, arr: window[name] };
+    }
+  }
+  return null;
+}
+
+// Đồng bộ dữ liệu từ localStorage vào mảng bài học khi khởi động
+function syncLessonsFromStorage() {
+  const ref = getLessonsArrayRef();
+  if (!ref) return;
+  const loaded = loadLessons(ref.arr);
+  if (Array.isArray(loaded) && loaded !== ref.arr) {
+    ref.arr.length = 0;
+    loaded.forEach((item) => ref.arr.push(item));
+  }
+}
+
+// Tự động lưu vào localStorage sau các hàm vẽ/cập nhật giao diện phổ biến
+function attachAutoSaveHooks() {
+  const hookNames = [
+    'renderLessons',
+    'renderTeacherLessons',
+    'renderStudentLessons',
+    'saveLesson',
+    'addLesson',
+    'deleteLesson',
+    'toggleLessonVisibility',
+    'updateLessonLevel'
+  ];
+
+  hookNames.forEach((fnName) => {
+    const original = window[fnName];
+    if (typeof original === 'function' && !original._wrappedForLocalStorage) {
+      const wrapped = function (...args) {
+        const result = original.apply(this, args);
+        const ref = getLessonsArrayRef();
+        if (ref) {
+          saveLessons(ref.arr);
+        }
+        return result;
+      };
+      wrapped._wrappedForLocalStorage = true;
+      window[fnName] = wrapped;
+    }
+  });
+}
+
+// Start Application
+if (typeof updateStudentStickerTrackerUI === 'function') {
+  updateStudentStickerTrackerUI();
+}
+syncLessonsFromStorage();
+attachAutoSaveHooks();
+if (typeof initApp === 'function') {
+  initApp();
+}
+// Lưu thêm một lần sau khi initApp chạy xong (phòng trường hợp initApp khởi tạo mảng)
+setTimeout(() => {
+  const ref = getLessonsArrayRef();
+  if (ref && !localStorage.getItem(LESSONS_KEY)) {
+    saveLessons(ref.arr);
+  }
+}, 300);
+</script>
 </body>
 </html>
